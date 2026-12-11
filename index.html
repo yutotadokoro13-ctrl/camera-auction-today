@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="本日終了">
+<meta name="theme-color" content="#1b1d22">
+<title>カメラ オークション 本日終了</title>
+<style>
+/* VOICE: 仕入れ現場の手元リスト。速く、迷わず、数字が主役
+   IDEA: オークション会場の下見札。写真・現在値・入札数・残り時間だけを並べる
+   PICTURE: 写真付きの2列カードそのものが主役
+   COLOUR and TYPE: 墨色の帯＋白地、残り時間と入札の朱。Noto Sans JP、数字はtabular
+   LAYOUT: 上部に件数と更新時刻、固定の絞り込みバー、下にカード格子 */
+:root{color-scheme:light dark;--bg:light-dark(#f4f3f0,#121316);--card:light-dark(#fff,#1d1f24);--ink:light-dark(#17181b,#eceae6);--mute:light-dark(#6b6d73,#9a9ca3);--line:light-dark(#e2e0db,#2c2f36);--head:#1b1d22;--hot:#e5482f;--ok:#2f7d5b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Hiragino Sans","Noto Sans JP",system-ui,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+header{background:var(--head);color:#f2f0ec;padding:calc(env(safe-area-inset-top) + 14px) max(4vw,14px) 14px}
+h1{margin:0;font-size:22px;line-height:1.2;font-weight:700}
+.meta{margin-top:4px;font-size:13px;color:#b9bbc2}
+.meta b{color:#fff;font-variant-numeric:tabular-nums}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:10px max(4vw,14px);display:grid;gap:8px}
+.row{display:flex;gap:8px;align-items:center}
+input,select,button{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 12px}
+input[type=search]{flex:1}
+select{flex:1;appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--mute) 50%),linear-gradient(135deg,var(--mute) 50%,transparent 50%);background-position:calc(100% - 16px) 50%,calc(100% - 11px) 50%;background-size:5px 5px;background-repeat:no-repeat;padding-right:28px}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 calc(-1*max(4vw,14px));padding:0 max(4vw,14px)}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;min-height:34px;border-radius:17px;padding:0 13px;font-size:14px;white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip small{opacity:.65;margin-left:4px;font-size:12px}
+.tog{flex:none;font-size:14px;white-space:nowrap}
+.tog[aria-pressed=true]{background:var(--hot);color:#fff;border-color:var(--hot)}
+:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+main{padding:12px max(4vw,14px) calc(env(safe-area-inset-bottom) + 40px);max-width:1240px;margin:0 auto}
+.sum{font-size:13px;color:var(--mute);margin:0 0 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.card{display:block;background:var(--card);border-radius:12px;overflow:hidden;color:inherit;text-decoration:none;border:1px solid var(--line)}
+.ph{position:relative;aspect-ratio:1;background:var(--line)}
+.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.left{position:absolute;left:6px;bottom:6px;background:rgba(20,20,22,.82);color:#fff;font-size:12px;font-weight:700;padding:2px 7px;border-radius:6px;font-variant-numeric:tabular-nums}
+.left.soon{background:var(--hot)}
+.left.end{background:#666}
+.bids{position:absolute;right:6px;top:6px;background:var(--hot);color:#fff;font-size:12px;font-weight:700;padding:2px 7px;border-radius:6px}
+.bids.zero{background:rgba(20,20,22,.6)}
+.tx{padding:8px 9px 10px}
+.pr{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pr small{font-size:12px;font-weight:400;color:var(--mute);margin-left:4px}
+.nm{font-size:13px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:2px}
+.tg{font-size:11px;color:var(--mute);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.more{display:block;margin:16px auto 0;width:100%;max-width:360px}
+.empty{padding:40px 10px;text-align:center;color:var(--mute)}
+@media(min-width:700px){.bar{grid-template-columns:1fr 1fr}.chips{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<header>
+  <h1>カメラ関連オークション 本日終了</h1>
+  <div class="meta" id="meta">読み込み中…</div>
+</header>
+<div class="bar">
+  <div class="row"><input type="search" id="q" placeholder="キーワード（例: Nikon F3、50mm）" autocomplete="off"></div>
+  <div class="row">
+    <select id="sort" aria-label="並び順">
+      <option value="bids">入札が多い順</option>
+      <option value="end">終了が近い順</option>
+      <option value="pa">現在価格が安い順</option>
+      <option value="pd">現在価格が高い順</option>
+      <option value="new">新しく出品された順</option>
+    </select>
+    <button class="tog" id="hasbid" aria-pressed="false">入札あり</button>
+    <button class="tog" id="hideend" aria-pressed="true">終了済みを隠す</button>
+  </div>
+  <div class="chips" id="cats"></div>
+  <div class="chips" id="conds"></div>
+</div>
+<main>
+  <p class="sum" id="sum"></p>
+  <div class="grid" id="grid"></div>
+  <button class="more" id="more" hidden>さらに表示</button>
+</main>
+<script>
+{
+const COND={1:"新品・未使用",2:"未使用に近い",3:"目立った傷なし",4:"やや傷や汚れあり",5:"傷や汚れあり",6:"全体的に状態が悪い"};
+const PAGE=60;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const yen=n=>"¥"+Number(n).toLocaleString("ja-JP");
+let all=[],shown=PAGE,st={q:"",sort:"bids",cat:"",cond:"",hasbid:false,hideend:true};
+try{Object.assign(st,JSON.parse(localStorage.getItem("mca-filter")||"{}"));st.q="";}catch(e){}
+const save=()=>{try{localStorage.setItem("mca-filter",JSON.stringify(st))}catch(e){}};
+
+function left(dl){
+  const s=dl-Date.now()/1000;
+  if(s<=0)return["終了","end"];
+  const h=Math.floor(s/3600),m=Math.floor(s%3600/60);
+  const t=new Date(dl*1000).toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"});
+  return[(h?h+"時間":"")+m+"分 · "+t,s<3600?"soon":""];
+}
+function filtered(){
+  const words=st.q.toLowerCase().split(/\s+/).filter(Boolean);
+  const now=Date.now()/1000;
+  let r=all.filter(i=>(!st.cat||i.cat===st.cat)&&(!st.cond||String(i.c)===st.cond)&&(!st.hasbid||i.b>0)&&(!st.hideend||i.dl>now)
+    &&words.every(w=>(i.n+" "+i.br+" "+i.sub).toLowerCase().includes(w)));
+  const f={bids:(a,b)=>b.b-a.b||a.dl-b.dl,end:(a,b)=>a.dl-b.dl,pa:(a,b)=>a.p-b.p,pd:(a,b)=>b.p-a.p,new:(a,b)=>b.cr-a.cr}[st.sort]||((a,b)=>0);
+  return r.sort(f);
+}
+function chips(el,list,key){
+  el.innerHTML=list.map(([v,l,n])=>`<button class="chip" data-v="${esc(v)}" aria-pressed="${st[key]===v}">${esc(l)}${n!=null?`<small>${n}</small>`:""}</button>`).join("");
+  el.onclick=e=>{const b=e.target.closest(".chip");if(!b)return;st[key]=b.dataset.v;save();render(true)};
+}
+function render(reset){
+  if(reset)shown=PAGE;
+  const cnt={};all.forEach(i=>cnt[i.cat]=(cnt[i.cat]||0)+1);
+  chips($("cats"),[["","すべて",all.length],...Object.entries(cnt).sort((a,b)=>b[1]-a[1]).map(([k,n])=>[k,k,n])],"cat");
+  chips($("conds"),[["","状態: すべて"],...Object.entries(COND).map(([k,v])=>[k,v])],"cond");
+  $("sort").value=st.sort;
+  $("hasbid").setAttribute("aria-pressed",st.hasbid);$("hideend").setAttribute("aria-pressed",st.hideend);
+  const r=filtered();
+  $("sum").textContent=`${r.length}件を表示中`+(r.length!==all.length?`（全${all.length}件）`:"");
+  $("grid").innerHTML=r.length?r.slice(0,shown).map(i=>{
+    const[l,c]=left(i.dl);
+    return `<a class="card" href="https://jp.mercari.com/item/${esc(i.id)}" target="_blank" rel="noopener">
+      <div class="ph"><img loading="lazy" src="${esc(i.t)}" alt=""><span class="bids${i.b?"":" zero"}">入札${i.b}</span><span class="left ${c}" data-dl="${i.dl}">${l}</span></div>
+      <div class="tx"><div class="pr">${yen(i.p)}${i.ip&&i.ip!==i.p?`<small>開始${yen(i.ip)}</small>`:""}</div>
+      <div class="nm">${esc(i.n)}</div>
+      <div class="tg">${esc([i.sub||i.cat,COND[i.c]||""].filter(Boolean).join(" · "))}</div></div></a>`}).join("")
+    :`<div class="empty">条件に合う商品はありません</div>`;
+  $("more").hidden=r.length<=shown;
+}
+$("q").addEventListener("input",e=>{st.q=e.target.value.trim();render(true)});
+$("sort").addEventListener("change",e=>{st.sort=e.target.value;save();render(true)});
+$("hasbid").onclick=()=>{st.hasbid=!st.hasbid;save();render(true)};
+$("hideend").onclick=()=>{st.hideend=!st.hideend;save();render(true)};
+$("more").onclick=()=>{shown+=PAGE;render(false)};
+setInterval(()=>document.querySelectorAll(".left[data-dl]").forEach(e=>{const[l,c]=left(+e.dataset.dl);e.textContent=l;e.className="left "+c}),30000);
+
+fetch("data.json?"+Date.now()).then(r=>r.json()).then(d=>{
+  all=d.items||[];
+  const today=new Date().toLocaleDateString("sv-SE",{timeZone:"Asia/Tokyo"});
+  $("meta").innerHTML=`${esc(d.date)} 終了分 <b>${all.length}</b>件 ・ 更新 ${esc(d.updated)}`+(d.date!==today?` ・ <b>※今日分は未更新</b>`:"");
+  render(true);
+}).catch(()=>{$("meta").textContent="データを読み込めませんでした";});
+}
+</script>
+</body>
+</html>
