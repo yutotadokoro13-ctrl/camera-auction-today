@@ -23,7 +23,9 @@ h1{margin:0;font-size:22px;line-height:1.2;font-weight:700}
 .meta{margin-top:4px;font-size:13px;color:#b9bbc2}
 .meta b{color:#fff;font-variant-numeric:tabular-nums}
 .bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:10px max(4vw,14px);display:grid;gap:8px}
-.row{display:flex;gap:8px;align-items:center}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#sort{flex:1 1 100%}
+.row .tog{flex:1 1 0}
 input,select,button{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 12px}
 input[type=search]{flex:1}
 select{flex:1;appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--mute) 50%),linear-gradient(135deg,var(--mute) 50%,transparent 50%);background-position:calc(100% - 16px) 50%,calc(100% - 11px) 50%;background-size:5px 5px;background-repeat:no-repeat;padding-right:28px}
@@ -47,7 +49,7 @@ main{padding:12px max(4vw,14px) calc(env(safe-area-inset-bottom) + 40px);max-wid
 .star{position:absolute;left:6px;top:6px;z-index:2;width:40px;height:40px;min-height:40px;padding:0;border-radius:20px;border:0;background:rgba(20,20,22,.6);color:#fff;font-size:22px;line-height:40px}
 .card.w .star{background:#f2b705;color:#1b1d22}
 .card.w{border-color:#f2b705}
-.plan label{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--mute)}
+.plan label{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute);white-space:nowrap}
 .plan input{width:100%;min-height:40px;font-size:16px;font-variant-numeric:tabular-nums;text-align:right;padding:0 8px}
 .pst{font-size:12px;font-weight:700;margin-top:4px;min-height:1.4em;font-variant-numeric:tabular-nums}
 .pst.ok{color:var(--ok)}.pst.ng{color:var(--hot)}
@@ -65,6 +67,7 @@ main{padding:12px max(4vw,14px) calc(env(safe-area-inset-bottom) + 40px);max-wid
 .nm{font-size:13px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:2px}
 .tg{font-size:11px;color:var(--mute);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .more{display:block;margin:16px auto 0;width:100%;max-width:360px}
+.more[hidden]{display:none}
 .empty{padding:40px 10px;text-align:center;color:var(--mute)}
 @media(min-width:700px){.bar{grid-template-columns:1fr 1fr}.chips{grid-column:1/-1}}
 </style>
