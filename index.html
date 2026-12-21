@@ -38,7 +38,16 @@ select{flex:1;appearance:none;background-image:linear-gradient(45deg,transparent
 main{padding:12px max(4vw,14px) calc(env(safe-area-inset-bottom) + 40px);max-width:1240px;margin:0 auto}
 .sum{font-size:13px;color:var(--mute);margin:0 0 10px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
-.card{display:block;background:var(--card);border-radius:12px;overflow:hidden;color:inherit;text-decoration:none;border:1px solid var(--line)}
+.card{display:flex;flex-direction:column;background:var(--card);border-radius:12px;overflow:hidden;border:1px solid var(--line)}
+.card>a{display:block;color:inherit;text-decoration:none;flex:1}
+.card.planned{border-color:var(--ok);box-shadow:0 0 0 1px var(--ok)}
+.card.over{border-color:var(--hot);box-shadow:0 0 0 1px var(--hot)}
+.plan{padding:0 9px 9px}
+.plan label{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--mute)}
+.plan input{width:100%;min-height:40px;font-size:16px;font-variant-numeric:tabular-nums;text-align:right;padding:0 8px}
+.pst{font-size:12px;font-weight:700;margin-top:4px;min-height:1.4em;font-variant-numeric:tabular-nums}
+.pst.ok{color:var(--ok)}.pst.ng{color:var(--hot)}
+.ptotal{font-size:13px;margin:-4px 0 10px;color:var(--ok);font-weight:700}
 .ph{position:relative;aspect-ratio:1;background:var(--line)}
 .ph img{width:100%;height:100%;object-fit:cover;display:block}
 .left{position:absolute;left:6px;bottom:6px;background:rgba(20,20,22,.82);color:#fff;font-size:12px;font-weight:700;padding:2px 7px;border-radius:6px;font-variant-numeric:tabular-nums}
@@ -73,12 +82,14 @@ main{padding:12px max(4vw,14px) calc(env(safe-area-inset-bottom) + 40px);max-wid
     </select>
     <button class="tog" id="hasbid" aria-pressed="false">入札あり</button>
     <button class="tog" id="hideend" aria-pressed="true">終了済みを隠す</button>
+    <button class="tog" id="onlyplan" aria-pressed="false">入札予定</button>
   </div>
   <div class="chips" id="cats"></div>
   <div class="chips" id="conds"></div>
 </div>
 <main>
   <p class="sum" id="sum"></p>
+  <p class="ptotal" id="ptotal" hidden></p>
   <div class="grid" id="grid"></div>
   <button class="more" id="more" hidden>さらに表示</button>
 </main>
@@ -89,7 +100,16 @@ const PAGE=60;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const yen=n=>"¥"+Number(n).toLocaleString("ja-JP");
-let all=[],shown=PAGE,st={q:"",sort:"bids",cat:"",cond:"",hasbid:false,hideend:true};
+let all=[],shown=PAGE,st={q:"",sort:"bids",cat:"",cond:"",hasbid:false,hideend:true,onlyplan:false};
+let plan={};
+try{plan=JSON.parse(localStorage.getItem("mca-plan")||"{}")}catch(e){}
+{const old=Date.now()/1000-3*86400;for(const k in plan)if(!plan[k].v||plan[k].dl<old)delete plan[k];}
+const savePlan=()=>{try{localStorage.setItem("mca-plan",JSON.stringify(plan))}catch(e){}};
+const pv=id=>plan[id]?plan[id].v:0;
+function pstat(i){const v=pv(i.id);if(!v)return["","",""];
+  return i.p<=v?["予定内 あと"+yen(v-i.p),"ok","planned"]:["予定超過 "+yen(i.p-v),"ng","over"];}
+function ptotal(){const ps=all.filter(i=>pv(i.id));const el=$("ptotal");
+  el.hidden=!ps.length;el.textContent=`入札予定 ${ps.length}件 ・ 予定額合計 ${yen(ps.reduce((a,i)=>a+pv(i.id),0))}`;}
 try{Object.assign(st,JSON.parse(localStorage.getItem("mca-filter")||"{}"));st.q="";}catch(e){}
 const save=()=>{try{localStorage.setItem("mca-filter",JSON.stringify(st))}catch(e){}};
 
@@ -103,7 +123,7 @@ function left(dl){
 function filtered(){
   const words=st.q.toLowerCase().split(/\s+/).filter(Boolean);
   const now=Date.now()/1000;
-  let r=all.filter(i=>(!st.cat||i.cat===st.cat)&&(!st.cond||String(i.c)===st.cond)&&(!st.hasbid||i.b>0)&&(!st.hideend||i.dl>now)
+  let r=all.filter(i=>(!st.cat||i.cat===st.cat)&&(!st.cond||String(i.c)===st.cond)&&(!st.hasbid||i.b>0)&&(!st.onlyplan||pv(i.id))&&(!st.hideend||i.dl>now)
     &&words.every(w=>(i.n+" "+i.br+" "+i.sub).toLowerCase().includes(w)));
   const f={bids:(a,b)=>b.b-a.b||a.dl-b.dl,end:(a,b)=>a.dl-b.dl,pa:(a,b)=>a.p-b.p,pd:(a,b)=>b.p-a.p,new:(a,b)=>b.cr-a.cr}[st.sort]||((a,b)=>0);
   return r.sort(f);
@@ -118,16 +138,19 @@ function render(reset){
   chips($("cats"),[["","すべて",all.length],...Object.entries(cnt).sort((a,b)=>b[1]-a[1]).map(([k,n])=>[k,k,n])],"cat");
   chips($("conds"),[["","状態: すべて"],...Object.entries(COND).map(([k,v])=>[k,v])],"cond");
   $("sort").value=st.sort;
-  $("hasbid").setAttribute("aria-pressed",st.hasbid);$("hideend").setAttribute("aria-pressed",st.hideend);
+  $("hasbid").setAttribute("aria-pressed",st.hasbid);$("hideend").setAttribute("aria-pressed",st.hideend);$("onlyplan").setAttribute("aria-pressed",st.onlyplan);ptotal();
   const r=filtered();
   $("sum").textContent=`${r.length}件を表示中`+(r.length!==all.length?`（全${all.length}件）`:"");
   $("grid").innerHTML=r.length?r.slice(0,shown).map(i=>{
     const[l,c]=left(i.dl);
-    return `<a class="card" href="https://jp.mercari.com/item/${esc(i.id)}" target="_blank" rel="noopener">
+    const[ps,pc,cc]=pstat(i),v=pv(i.id);
+    return `<div class="card ${cc}" data-id="${esc(i.id)}"><a href="https://jp.mercari.com/item/${esc(i.id)}" target="_blank" rel="noopener">
       <div class="ph"><img loading="lazy" src="${esc(i.t)}" alt=""><span class="bids${i.b?"":" zero"}">入札${i.b}</span><span class="left ${c}" data-dl="${i.dl}">${l}</span></div>
       <div class="tx"><div class="pr">${yen(i.p)}${i.ip&&i.ip!==i.p?`<small>開始${yen(i.ip)}</small>`:""}</div>
       <div class="nm">${esc(i.n)}</div>
-      <div class="tg">${esc([i.sub||i.cat,COND[i.c]||""].filter(Boolean).join(" · "))}</div></div></a>`}).join("")
+      <div class="tg">${esc([i.sub||i.cat,COND[i.c]||""].filter(Boolean).join(" · "))}</div></div></a>
+      <div class="plan"><label>入札予定<input type="text" inputmode="numeric" enterkeyhint="done" placeholder="金額を入力" value="${v?v.toLocaleString("ja-JP"):""}" aria-label="入札予定金額"></label>
+      <div class="pst ${pc}">${esc(ps)}</div></div></div>`}).join("")
     :`<div class="empty">条件に合う商品はありません</div>`;
   $("more").hidden=r.length<=shown;
 }
@@ -136,6 +159,16 @@ $("sort").addEventListener("change",e=>{st.sort=e.target.value;save();render(tru
 $("hasbid").onclick=()=>{st.hasbid=!st.hasbid;save();render(true)};
 $("hideend").onclick=()=>{st.hideend=!st.hideend;save();render(true)};
 $("more").onclick=()=>{shown+=PAGE;render(false)};
+$("onlyplan").onclick=()=>{st.onlyplan=!st.onlyplan;save();render(true)};
+$("grid").addEventListener("input",e=>{
+  const inp=e.target.closest(".plan input");if(!inp)return;
+  const card=inp.closest(".card"),id=card.dataset.id,i=all.find(x=>x.id===id);if(!i)return;
+  const n=parseInt(inp.value.replace(/[^0-9０-９]/g,"").replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248))||"0",10);
+  if(n)plan[id]={v:n,dl:i.dl,n:i.n};else delete plan[id];savePlan();
+  const[ps,pc,cc]=pstat(i);const el=card.querySelector(".pst");el.textContent=ps;el.className="pst "+pc;
+  card.className="card "+cc;ptotal();});
+$("grid").addEventListener("change",e=>{const inp=e.target.closest(".plan input");if(!inp)return;
+  const v=pv(inp.closest(".card").dataset.id);inp.value=v?v.toLocaleString("ja-JP"):"";});
 setInterval(()=>document.querySelectorAll(".left[data-dl]").forEach(e=>{const[l,c]=left(+e.dataset.dl);e.textContent=l;e.className="left "+c}),30000);
 
 fetch("data.json?"+Date.now()).then(r=>r.json()).then(d=>{
