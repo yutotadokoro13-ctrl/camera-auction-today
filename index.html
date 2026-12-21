@@ -38,11 +38,15 @@ select{flex:1;appearance:none;background-image:linear-gradient(45deg,transparent
 main{padding:12px max(4vw,14px) calc(env(safe-area-inset-bottom) + 40px);max-width:1240px;margin:0 auto}
 .sum{font-size:13px;color:var(--mute);margin:0 0 10px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
-.card{display:flex;flex-direction:column;background:var(--card);border-radius:12px;overflow:hidden;border:1px solid var(--line)}
+.card{position:relative;display:flex;flex-direction:column;background:var(--card);border-radius:12px;overflow:hidden;border:1px solid var(--line)}
 .card>a{display:block;color:inherit;text-decoration:none;flex:1}
 .card.planned{border-color:var(--ok);box-shadow:0 0 0 1px var(--ok)}
 .card.over{border-color:var(--hot);box-shadow:0 0 0 1px var(--hot)}
 .plan{padding:0 9px 9px}
+.card:not(.w) .plan{display:none}
+.star{position:absolute;left:6px;top:6px;z-index:2;width:40px;height:40px;min-height:40px;padding:0;border-radius:20px;border:0;background:rgba(20,20,22,.6);color:#fff;font-size:22px;line-height:40px}
+.card.w .star{background:#f2b705;color:#1b1d22}
+.card.w{border-color:#f2b705}
 .plan label{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--mute)}
 .plan input{width:100%;min-height:40px;font-size:16px;font-variant-numeric:tabular-nums;text-align:right;padding:0 8px}
 .pst{font-size:12px;font-weight:700;margin-top:4px;min-height:1.4em;font-variant-numeric:tabular-nums}
@@ -82,7 +86,7 @@ main{padding:12px max(4vw,14px) calc(env(safe-area-inset-bottom) + 40px);max-wid
     </select>
     <button class="tog" id="hasbid" aria-pressed="false">入札あり</button>
     <button class="tog" id="hideend" aria-pressed="true">終了済みを隠す</button>
-    <button class="tog" id="onlyplan" aria-pressed="false">入札予定</button>
+    <button class="tog" id="onlyplan" aria-pressed="false">☆ウォッチ</button>
   </div>
   <div class="chips" id="cats"></div>
   <div class="chips" id="conds"></div>
@@ -103,13 +107,13 @@ const yen=n=>"¥"+Number(n).toLocaleString("ja-JP");
 let all=[],shown=PAGE,st={q:"",sort:"bids",cat:"",cond:"",hasbid:false,hideend:true,onlyplan:false};
 let plan={};
 try{plan=JSON.parse(localStorage.getItem("mca-plan")||"{}")}catch(e){}
-{const old=Date.now()/1000-3*86400;for(const k in plan)if(!plan[k].v||plan[k].dl<old)delete plan[k];}
+{const old=Date.now()/1000-3*86400;for(const k in plan)if((!plan[k].v&&!plan[k].w)||plan[k].dl<old)delete plan[k];}
 const savePlan=()=>{try{localStorage.setItem("mca-plan",JSON.stringify(plan))}catch(e){}};
-const pv=id=>plan[id]?plan[id].v:0;
+const pv=id=>plan[id]&&plan[id].v||0;const pw=id=>!!(plan[id]&&(plan[id].w||plan[id].v));
 function pstat(i){const v=pv(i.id);if(!v)return["","",""];
   return i.p<=v?["予定内 あと"+yen(v-i.p),"ok","planned"]:["予定超過 "+yen(i.p-v),"ng","over"];}
-function ptotal(){const ps=all.filter(i=>pv(i.id));const el=$("ptotal");
-  el.hidden=!ps.length;el.textContent=`入札予定 ${ps.length}件 ・ 予定額合計 ${yen(ps.reduce((a,i)=>a+pv(i.id),0))}`;}
+function ptotal(){const ws=all.filter(i=>pw(i.id)),ps=ws.filter(i=>pv(i.id));const el=$("ptotal");
+  el.hidden=!ws.length;el.textContent=`ウォッチ ${ws.length}件 ・ 入札予定 ${ps.length}件 ・ 予定額合計 ${yen(ps.reduce((a,i)=>a+pv(i.id),0))}`;}
 try{Object.assign(st,JSON.parse(localStorage.getItem("mca-filter")||"{}"));st.q="";}catch(e){}
 const save=()=>{try{localStorage.setItem("mca-filter",JSON.stringify(st))}catch(e){}};
 
@@ -123,7 +127,7 @@ function left(dl){
 function filtered(){
   const words=st.q.toLowerCase().split(/\s+/).filter(Boolean);
   const now=Date.now()/1000;
-  let r=all.filter(i=>(!st.cat||i.cat===st.cat)&&(!st.cond||String(i.c)===st.cond)&&(!st.hasbid||i.b>0)&&(!st.onlyplan||pv(i.id))&&(!st.hideend||i.dl>now)
+  let r=all.filter(i=>(!st.cat||i.cat===st.cat)&&(!st.cond||String(i.c)===st.cond)&&(!st.hasbid||i.b>0)&&(!st.onlyplan||pw(i.id))&&(!st.hideend||i.dl>now)
     &&words.every(w=>(i.n+" "+i.br+" "+i.sub).toLowerCase().includes(w)));
   const f={bids:(a,b)=>b.b-a.b||a.dl-b.dl,end:(a,b)=>a.dl-b.dl,pa:(a,b)=>a.p-b.p,pd:(a,b)=>b.p-a.p,new:(a,b)=>b.cr-a.cr}[st.sort]||((a,b)=>0);
   return r.sort(f);
@@ -144,7 +148,7 @@ function render(reset){
   $("grid").innerHTML=r.length?r.slice(0,shown).map(i=>{
     const[l,c]=left(i.dl);
     const[ps,pc,cc]=pstat(i),v=pv(i.id);
-    return `<div class="card ${cc}" data-id="${esc(i.id)}"><a href="https://jp.mercari.com/item/${esc(i.id)}" target="_blank" rel="noopener">
+    return `<div class="card ${cc}${pw(i.id)?" w":""}" data-id="${esc(i.id)}"><button class="star" aria-label="ウォッチ" aria-pressed="${pw(i.id)}">${pw(i.id)?"★":"☆"}</button><a href="https://jp.mercari.com/item/${esc(i.id)}" target="_blank" rel="noopener">
       <div class="ph"><img loading="lazy" src="${esc(i.t)}" alt=""><span class="bids${i.b?"":" zero"}">入札${i.b}</span><span class="left ${c}" data-dl="${i.dl}">${l}</span></div>
       <div class="tx"><div class="pr">${yen(i.p)}${i.ip&&i.ip!==i.p?`<small>開始${yen(i.ip)}</small>`:""}</div>
       <div class="nm">${esc(i.n)}</div>
@@ -164,9 +168,19 @@ $("grid").addEventListener("input",e=>{
   const inp=e.target.closest(".plan input");if(!inp)return;
   const card=inp.closest(".card"),id=card.dataset.id,i=all.find(x=>x.id===id);if(!i)return;
   const n=parseInt(inp.value.replace(/[^0-9０-９]/g,"").replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248))||"0",10);
-  if(n)plan[id]={v:n,dl:i.dl,n:i.n};else delete plan[id];savePlan();
+  plan[id]={w:true,v:n,dl:i.dl,n:i.n};savePlan();
   const[ps,pc,cc]=pstat(i);const el=card.querySelector(".pst");el.textContent=ps;el.className="pst "+pc;
-  card.className="card "+cc;ptotal();});
+  card.className="card "+cc+" w";ptotal();});
+$("grid").addEventListener("click",e=>{
+  const b=e.target.closest(".star");if(!b)return;e.preventDefault();
+  const card=b.closest(".card"),id=card.dataset.id,i=all.find(x=>x.id===id);if(!i)return;
+  if(pw(id)){delete plan[id];}else{plan[id]={w:true,v:0,dl:i.dl,n:i.n};}
+  savePlan();
+  if(st.onlyplan&&!pw(id)){render(false);return;}
+  const on=pw(id),[ps,pc,cc]=pstat(i);card.className="card "+cc+(on?" w":"");
+  b.textContent=on?"★":"☆";b.setAttribute("aria-pressed",on);
+  const inp=card.querySelector(".plan input");inp.value="";card.querySelector(".pst").textContent="";
+  ptotal();});
 $("grid").addEventListener("change",e=>{const inp=e.target.closest(".plan input");if(!inp)return;
   const v=pv(inp.closest(".card").dataset.id);inp.value=v?v.toLocaleString("ja-JP"):"";});
 setInterval(()=>document.querySelectorAll(".left[data-dl]").forEach(e=>{const[l,c]=left(+e.dataset.dl);e.textContent=l;e.className="left "+c}),30000);
