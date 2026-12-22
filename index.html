@@ -146,8 +146,9 @@ function parseLink(t){
 }
 function syncUi(){
   const b=$("syncb"),n=Object.keys(ops).length;
-  b.className="syncb"+(link?(err?" ng":" on"):"");
-  b.textContent=!link?"端末共有: 未設定":err?`端末共有: ${err}`:busy&&!okAt?"端末共有: 接続中…":`端末共有中${n?` ・ 送信待ち${n}件`:okAt?` ・ ${okAt} 同期`:""}`;
+  const alone=!link&&Object.keys(plan).some(k=>plan[k].dl>Date.now()/1000);
+  b.className="syncb"+(link?(err?" ng":" on"):alone?" ng":"");
+  b.textContent=!link?(alone?"端末共有: 未設定（★はこの端末だけに保存中）":"端末共有: 未設定"):err?`端末共有: ${err}`:busy&&!okAt?"端末共有: 接続中…":`端末共有中${n?` ・ 送信待ち${n}件`:okAt?` ・ ${okAt} 同期`:""}`;
   $("dOff").hidden=!!link;$("dOn").hidden=!link;$("dStat").textContent=b.textContent;
 }
 function join(l){
@@ -160,7 +161,7 @@ function join(l){
   store("mca-ops",ops);sync();
 }
 function queue(id,wait){
-  if(!link)return;
+  if(!link){syncUi();return}
   const p=plan[id];
   ops[id]=p?{id,v:p.v||0,dl:p.dl,n:p.n||"",u:Date.now()}:{id,del:true,u:Date.now()};
   store("mca-ops",ops);syncUi();clearTimeout(timer);timer=setTimeout(sync,wait);
@@ -268,7 +269,7 @@ $("dNow").onclick=()=>sync();
 $("dJoin").onclick=()=>{const l=parseLink($("dLink").value.trim());$("dLink").value="";
   if(l){join(l);syncUi()}else $("dLink").placeholder="リンクが正しくありません"};
 $("dCopy").onclick=async()=>{const b=$("dCopy");
-  try{await navigator.clipboard.writeText(`${location.origin}${location.pathname}#s=${link.d}.${link.k}`);b.textContent="コピーしました"}catch(e){b.textContent="コピーできませんでした"}
+  try{await navigator.clipboard.writeText(`${location.origin}${location.pathname}?v=2#s=${link.d}.${link.k}`);b.textContent="コピーしました"}catch(e){b.textContent="コピーできませんでした"}
   setTimeout(()=>b.textContent="別の端末用に専用リンクをコピー",2500)};
 $("dLeave").onclick=()=>{
   const n=Object.keys(ops).length;
