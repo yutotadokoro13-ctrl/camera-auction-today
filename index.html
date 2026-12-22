@@ -68,6 +68,13 @@ main{padding:12px max(4vw,14px) calc(env(safe-area-inset-bottom) + 40px);max-wid
 .tg{font-size:11px;color:var(--mute);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .more{display:block;margin:16px auto 0;width:100%;max-width:360px}
 .more[hidden]{display:none}
+.syncb{margin-top:10px;min-height:36px;font-size:13px;background:transparent;color:#d5d7dc;border-color:#454851;border-radius:18px}
+.syncb.on{color:#8fd6b4}.syncb.ng{color:#ffb3a5}
+dialog{border:0;border-radius:16px;padding:20px;width:min(92vw,420px);background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+dialog h2{margin:0 0 8px;font-size:18px}dialog p{margin:0 0 12px;font-size:14px}
+dialog input{width:100%;margin-bottom:10px}dialog button{width:100%;margin-bottom:8px}
+dialog .main{background:var(--ok);border-color:var(--ok);color:#fff}
 .empty{padding:40px 10px;text-align:center;color:var(--mute)}
 @media(min-width:700px){.bar{grid-template-columns:1fr 1fr}.chips{grid-column:1/-1}}
 </style>
@@ -76,6 +83,7 @@ main{padding:12px max(4vw,14px) calc(env(safe-area-inset-bottom) + 40px);max-wid
 <header>
   <h1>カメラ関連オークション 本日終了</h1>
   <div class="meta" id="meta">読み込み中…</div>
+  <button class="syncb" id="syncb">端末共有: 未設定</button>
 </header>
 <div class="bar">
   <div class="row"><input type="search" id="q" placeholder="キーワード（例: Nikon F3、50mm）" autocomplete="off"></div>
@@ -100,6 +108,22 @@ main{padding:12px max(4vw,14px) calc(env(safe-area-inset-bottom) + 40px);max-wid
   <div class="grid" id="grid"></div>
   <button class="more" id="more" hidden>さらに表示</button>
 </main>
+<dialog id="dlg">
+  <h2>端末間の共有</h2>
+  <div id="dOff">
+    <p>専用リンクを貼り付けると、☆ウォッチと入札予定金額がほかの端末と同じになります。</p>
+    <input type="password" id="dLink" placeholder="専用リンクを貼り付け" aria-label="専用リンク" autocomplete="off">
+    <button class="main" id="dJoin">共有を始める</button>
+  </div>
+  <div id="dOn">
+    <p id="dStat"></p>
+    <button class="main" id="dNow">今すぐ同期</button>
+    <button id="dCopy">別の端末用に専用リンクをコピー</button>
+    <p>専用リンクを知っている人は、ウォッチを見たり書き換えたりできます。ほかの人には送らないでください。</p>
+    <button id="dLeave">この端末の共有をやめる</button>
+  </div>
+  <button id="dClose">閉じる</button>
+</dialog>
 <script>
 {
 const COND={1:"新品・未使用",2:"未使用に近い",3:"目立った傷なし",4:"やや傷や汚れあり",5:"傷や汚れあり",6:"全体的に状態が悪い"};
@@ -112,6 +136,55 @@ let plan={};
 try{plan=JSON.parse(localStorage.getItem("mca-plan")||"{}")}catch(e){}
 {const old=Date.now()/1000-3*86400;for(const k in plan)if((!plan[k].v&&!plan[k].w)||plan[k].dl<old)delete plan[k];}
 const savePlan=()=>{try{localStorage.setItem("mca-plan",JSON.stringify(plan))}catch(e){}};
+// ---- 端末間の共有（保存先は専用リンクの中にだけ書かれている） ----
+let link=null,ops={},busy=false,again=false,timer=0,err="",okAt="",late=false;
+try{link=JSON.parse(localStorage.getItem("mca-sync")||"null");ops=JSON.parse(localStorage.getItem("mca-ops")||"{}")}catch(e){}
+const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+function parseLink(t){
+  const m=/#s=([\w-]+)\.([\w-]+)\s*$/.exec(t);
+  return m&&/^AKfy[\w-]{20,}$/.test(m[1])&&/^[0-9a-f]{64}$/.test(m[2])?{d:m[1],k:m[2]}:null;
+}
+function syncUi(){
+  const b=$("syncb"),n=Object.keys(ops).length;
+  b.className="syncb"+(link?(err?" ng":" on"):"");
+  b.textContent=!link?"端末共有: 未設定":err?`端末共有: ${err}`:busy&&!okAt?"端末共有: 接続中…":`端末共有中${n?` ・ 送信待ち${n}件`:okAt?` ・ ${okAt} 同期`:""}`;
+  $("dOff").hidden=!!link;$("dOn").hidden=!link;$("dStat").textContent=b.textContent;
+}
+function join(l){
+  if(link&&link.d===l.d&&link.k===l.k)return;
+  if(link&&!confirm("別の共有先に切り替えますか？"))return;
+  link=l;ops={};err="";okAt="";store("mca-sync",link);
+  // この端末にある分を引き継ぐ。共有先に同じ商品があれば共有先を優先（u:0）
+  const now=Date.now()/1000;
+  for(const id in plan)if(plan[id].dl>now)ops[id]={id,v:plan[id].v||0,dl:plan[id].dl,n:plan[id].n||"",u:0};
+  store("mca-ops",ops);sync();
+}
+function queue(id,wait){
+  if(!link)return;
+  const p=plan[id];
+  ops[id]=p?{id,v:p.v||0,dl:p.dl,n:p.n||"",u:Date.now()}:{id,del:true,u:Date.now()};
+  store("mca-ops",ops);syncUi();clearTimeout(timer);timer=setTimeout(sync,wait);
+}
+async function sync(){
+  if(!link)return;
+  if(busy){again=true;return}
+  busy=true;syncUi();const l=link,sent=Object.values(ops).slice(0,500);
+  try{
+    const r=await fetch(`https://script.google.com/macros/s/${l.d}/exec`,{method:"POST",credentials:"omit",body:JSON.stringify({key:l.k,ops:sent})});
+    const d=await r.json();
+    if(l!==link)return;
+    if(!d.ok)throw d.error==="key"?"専用リンクが無効です":"保存先が混み合っています";
+    sent.forEach(o=>{if(ops[o.id]&&ops[o.id].u===o.u)delete ops[o.id]});store("mca-ops",ops);
+    const next={};
+    d.items.forEach(i=>next[i.id]={w:true,v:i.v||0,dl:i.dl,n:i.n});
+    Object.values(ops).forEach(o=>{if(o.del)delete next[o.id];else next[o.id]={w:true,v:o.v,dl:o.dl,n:o.n}});
+    const sig=x=>JSON.stringify(Object.keys(x).sort().map(k=>[k,x[k].v||0]));
+    const diff=sig(next)!==sig(plan);plan=next;savePlan();
+    err="";okAt=new Date().toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"});
+    if(diff){if(document.activeElement&&document.activeElement.closest(".plan"))late=true;else render(false)}
+  }catch(e){if(l===link)err=typeof e==="string"?e:"つながりません（あとで再送します）"}
+  finally{busy=false;syncUi();if(again){again=false;sync()}}
+}
 const pv=id=>plan[id]&&plan[id].v||0;const pw=id=>!!(plan[id]&&(plan[id].w||plan[id].v));
 function pstat(i){const v=pv(i.id);if(!v)return["","",""];
   return i.p<=v?["予定内 あと"+yen(v-i.p),"ok","planned"]:["予定超過 "+yen(i.p-v),"ng","over"];}
@@ -171,14 +244,14 @@ $("grid").addEventListener("input",e=>{
   const inp=e.target.closest(".plan input");if(!inp)return;
   const card=inp.closest(".card"),id=card.dataset.id,i=all.find(x=>x.id===id);if(!i)return;
   const n=parseInt(inp.value.replace(/[^0-9０-９]/g,"").replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248))||"0",10);
-  plan[id]={w:true,v:n,dl:i.dl,n:i.n};savePlan();
+  plan[id]={w:true,v:n,dl:i.dl,n:i.n};savePlan();queue(id,1200);
   const[ps,pc,cc]=pstat(i);const el=card.querySelector(".pst");el.textContent=ps;el.className="pst "+pc;
   card.className="card "+cc+" w";ptotal();});
 $("grid").addEventListener("click",e=>{
   const b=e.target.closest(".star");if(!b)return;e.preventDefault();
   const card=b.closest(".card"),id=card.dataset.id,i=all.find(x=>x.id===id);if(!i)return;
   if(pw(id)){delete plan[id];}else{plan[id]={w:true,v:0,dl:i.dl,n:i.n};}
-  savePlan();
+  savePlan();queue(id,500);
   if(st.onlyplan&&!pw(id)){render(false);return;}
   const on=pw(id),[ps,pc,cc]=pstat(i);card.className="card "+cc+(on?" w":"");
   b.textContent=on?"★":"☆";b.setAttribute("aria-pressed",on);
@@ -186,8 +259,33 @@ $("grid").addEventListener("click",e=>{
   ptotal();});
 $("grid").addEventListener("change",e=>{const inp=e.target.closest(".plan input");if(!inp)return;
   const v=pv(inp.closest(".card").dataset.id);inp.value=v?v.toLocaleString("ja-JP"):"";});
+$("grid").addEventListener("focusout",()=>setTimeout(()=>{
+  if(late&&!(document.activeElement&&document.activeElement.closest(".plan"))){late=false;render(false)}},300));
+const dlg=$("dlg");
+$("syncb").onclick=()=>{syncUi();dlg.showModal();if(link)sync()};
+$("dClose").onclick=()=>dlg.close();
+$("dNow").onclick=()=>sync();
+$("dJoin").onclick=()=>{const l=parseLink($("dLink").value.trim());$("dLink").value="";
+  if(l){join(l);syncUi()}else $("dLink").placeholder="リンクが正しくありません"};
+$("dCopy").onclick=async()=>{const b=$("dCopy");
+  try{await navigator.clipboard.writeText(`${location.origin}${location.pathname}#s=${link.d}.${link.k}`);b.textContent="コピーしました"}catch(e){b.textContent="コピーできませんでした"}
+  setTimeout(()=>b.textContent="別の端末用に専用リンクをコピー",2500)};
+$("dLeave").onclick=()=>{
+  const n=Object.keys(ops).length;
+  if(!confirm(n?`まだ送信していない変更が${n}件あります。共有をやめますか？`:"この端末の共有をやめますか？（ほかの端末はそのままです）"))return;
+  link=null;ops={};err="";okAt="";try{localStorage.removeItem("mca-sync");localStorage.removeItem("mca-ops")}catch(e){}syncUi()};
+function fromHash(){
+  if(!location.hash.startsWith("#s="))return;
+  const l=parseLink(location.hash);history.replaceState(null,"",location.pathname+location.search);
+  if(l)join(l);
+}
+addEventListener("hashchange",fromHash);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)sync()});
+addEventListener("online",()=>sync());
+setInterval(()=>{if(!document.hidden)sync()},60000);
 setInterval(()=>document.querySelectorAll(".left[data-dl]").forEach(e=>{const[l,c]=left(+e.dataset.dl);e.textContent=l;e.className="left "+c}),30000);
 
+fromHash();syncUi();sync();
 fetch("data.json?"+Date.now()).then(r=>r.json()).then(d=>{
   all=d.items||[];
   const today=new Date().toLocaleDateString("sv-SE",{timeZone:"Asia/Tokyo"});
